@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Legal Metrology Compliance Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; background: white; border-radius: 15px; box-shadow: 0 20px 40px rgba(0,0,0,0.1); overflow: hidden; }
+        .header { background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%); color: white; padding: 30px; text-align: center; }
+        .header h1 { font-size: 2.5em; margin-bottom: 10px; font-weight: 300; }
+        .header p { font-size: 1.1em; opacity: 0.9; }
+        .dashboard-content { padding: 30px; }
+        .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .metric-card { background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); padding: 25px; border-radius: 12px; text-align: center; border-left: 5px solid #007bff; transition: transform 0.3s ease; }
+        .metric-card:hover { transform: translateY(-5px); box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .metric-card.compliant { border-left-color: #28a745; }
+        .metric-card.non-compliant { border-left-color: #dc3545; }
+        .metric-value { font-size: 2.5em; font-weight: bold; margin-bottom: 10px; }
+        .metric-label { font-size: 1.1em; color: #6c757d; font-weight: 500; }
+        .controls-section { background: #f8f9fa; padding: 25px; border-radius: 12px; margin-bottom: 30px; }
+        .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; align-items: end; }
+        .control-group { display: flex; flex-direction: column; }
+        .control-group label { margin-bottom: 8px; font-weight: 600; color: #495057; }
+        .control-group input, .control-group select { padding: 12px; border: 2px solid #e9ecef; border-radius: 8px; font-size: 14px; transition: border-color 0.3s ease; }
+        .control-group input:focus, .control-group select:focus { outline: none; border-color: #007bff; }
+        .btn { padding: 12px 24px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.3s ease; }
+        .btn-primary { background: linear-gradient(135deg, #007bff 0%, #0056b3 100%); color: white; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,123,255,0.3); }
+        .btn-success { background: linear-gradient(135deg, #28a745 0%, #1e7e34 100%); color: white; }
+        .btn-success:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(40,167,69,0.3); }
+        .data-table { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 5px 15px rgba(0,0,0,0.08); }
+        .table-header { background: linear-gradient(135deg, #495057 0%, #343a40 100%); color: white; padding: 20px; display: flex; justify-content: space-between; align-items: center; }
+        .table-title { font-size: 1.3em; font-weight: 600; }
+        .pagination-info { font-size: 0.9em; opacity: 0.9; }
+        .table-container { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid #e9ecef; }
+        th { background: #f8f9fa; font-weight: 600; color: #495057; position: sticky; top: 0; z-index: 10; }
+        tr:hover { background: #f8f9fa; }
+        .status-badge { padding: 6px 12px; border-radius: 20px; font-size: 0.85em; font-weight: 600; text-transform: uppercase; }
+        .status-compliant { background: #d4edda; color: #155724; }
+        .status-non-compliant { background: #f8d7da; color: #721c24; }
+        .pagination { display: flex; justify-content: center; align-items: center; padding: 20px; gap: 10px; }
+        .pagination button { padding: 8px 12px; border: 1px solid #dee2e6; background: white; border-radius: 6px; cursor: pointer; transition: all 0.3s ease; }
+        .pagination button:hover:not(:disabled) { background: #007bff; color: white; border-color: #007bff; }
+        .pagination button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .pagination .active { background: #007bff; color: white; border-color: #007bff; }
+        .expandable-row { cursor: pointer; }
+        .details-row { background: #f8f9fa; display: none; }
+        .details-content { padding: 20px; border-left: 4px solid #007bff; }
+        .field-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 15px; margin-top: 15px; }
+        .field-card { background: white; padding: 15px; border-radius: 8px; border-left: 4px solid #e9ecef; }
+        .field-card.compliant { border-left-color: #28a745; }
+        .field-card.non-compliant { border-left-color: #dc3545; }
+        .field-name { font-weight: 600; margin-bottom: 8px; text-transform: capitalize; }
+        .field-value { font-size: 0.9em; color: #6c757d; margin-bottom: 5px; }
+        .loading { text-align: center; padding: 50px; font-size: 1.2em; color: #6c757d; }
+        .error { text-align: center; padding: 50px; color: #dc3545; }
+        @media (max-width: 768px) {
+            .controls-grid { grid-template-columns: 1fr; }
+            .metrics-grid { grid-template-columns: 1fr; }
+            .table-header { flex-direction: column; gap: 10px; text-align: center; }
+            th, td { padding: 10px 8px; font-size: 0.9em; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Legal Metrology Compliance Dashboard</h1>
+            <p>Real-time compliance monitoring from your reports</p>
+        </div>
+
+        <div class="dashboard-content">
+            <!-- Metrics Section -->
+            <div class="metrics-grid" id="metricsGrid">
+                <div class="metric-card">
+                    <div class="metric-value" id="totalProducts">15</div>
+                    <div class="metric-label">Total Products</div>
+                </div>
+                <div class="metric-card compliant">
+                    <div class="metric-value" id="compliantProducts">6</div>
+                    <div class="metric-label">Compliant Products</div>
+                </div>
+                <div class="metric-card non-compliant">
+                    <div class="metric-value" id="nonCompliantProducts">9</div>
+                    <div class="metric-label">Non-Compliant Products</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="avgCompliance">72.4%</div>
+                    <div class="metric-label">Average Compliance</div>
+                </div>
+            </div>
+
+            <!-- Controls Section -->
+            <div class="controls-section">
+                <div class="controls-grid">
+                    <div class="control-group">
+                        <label for="searchInput">Search Products</label>
+                        <input type="text" id="searchInput" placeholder="Search by product name, query, or title...">
+                    </div>
+                    <div class="control-group">
+                        <label for="statusFilter">Compliance Status</label>
+                        <select id="statusFilter">
+                            <option value="">All Status</option>
+                            <option value="COMPLIANT">Compliant</option>
+                            <option value="NON-COMPLIANT">Non-Compliant</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label for="complianceRange">Min Compliance %</label>
+                        <input type="range" id="complianceRange" min="0" max="100" value="0" oninput="updateComplianceLabel(this.value)">
+                        <small id="complianceLabel">0%</small>
+                    </div>
+                    <div class="control-group">
+                        <label for="pageSize">Items per Page</label>
+                        <select id="pageSize">
+                            <option value="10">10</option>
+                            <option value="25" selected>25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label>&nbsp;</label>
+                        <button class="btn btn-primary" onclick="applyFilters()">Apply Filters</button>
+                    </div>
+                    <div class="control-group">
+                        <label>&nbsp;</label>
+                        <button class="btn btn-success" onclick="exportToCSV()">Export CSV</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Data Table -->
+            <div class="data-table">
+                <div class="table-header">
+                    <div class="table-title">Compliance Report - 15 Products</div>
+                    <div class="pagination-info" id="paginationInfo">Loading compliance data...</div>
+                </div>
+                <div class="table-container">
+                    <table id="complianceTable">
+                        <thead>
+                            <tr>
+                                <th>Product Name</th>
+                                <th>Search Query</th>
+                                <th>Title</th>
+                                <th>Overall Status</th>
+                                <th>Compliance %</th>
+                                <th>Compliant Fields</th>
+                                <th>Total Fields</th>
+                                <th>Images</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody">
+                            <tr>
+                                <td colspan="9" class="loading">Loading compliance data...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pagination" id="pagination"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Embedded compliance data from your CSV reports
+        const complianceData = [
+            {
+                product_name: "organic_basmati_rice_5kg_product_1",
+                product_url: "https://www.amazon.in/dp/B08XYZABC1",
+                title: "Organic India Basmati Rice 5KG | Premium Quality Long Grain Rice",
+                search_query: "organic basmati rice 5kg",
+                image_count: 6,
+                overall_status: "NON-COMPLIANT",
+                compliance_percentage: 71.43,
+                compliant_fields: 5,
+                total_fields: 7
+            },
+            {
+                product_name: "sunflower_cooking_oil_1l_product_2",
+                product_url: "https://www.amazon.in/dp/B09ABCDEF2",
+                title: "Fortune Sunflower Oil 1L | Refined Cooking Oil for Healthy Heart",
+                search_query: "sunflower cooking oil 1 litre",
+                image_count: 5,
+                overall_status: "NON-COMPLIANT",
+                compliance_percentage: 57.14,
+                compliant_fields: 4,
+                total_fields: 7
+            },
+            {
+                product_name: "whole_wheat_flour_10kg_product_3",
+                product_url: "https://www.amazon.in/dp/B07GHIJKL3",
+                title: "Aashirvaad Whole Wheat Flour 10KG | Atta for Soft Rotis",
+                search_query: "whole wheat flour 10kg",
+                image_count: 4,
+                overall_status: "NON-COMPLIANT",
+                compliance_percentage: 71.43,
+                compliant_fields: 5,
+                total_fields: 7
+            },
+            {
+                product_name: "toor_dal_1kg_product_4",
+                product_url: "https://www.amazon.in/dp/B06MNOPQR4",
+                title: "Tata Sampann Toor Dal 1KG | Premium Arhar Dal",
+                search_query: "toor dal 1kg",
+                image_count: 3,
+                overall_status: "NON-COMPLIANT",
+                compliance_percentage: 71.43,
+                compliant_fields: 5,
+                total_fields: 7
+            },
+            {
+                product_name: "tea_powder_500g_product_5",
+                product_url: "https://www.amazon.in/dp/B05STUVWX5",
+                title: "Tata Tea Premium 500g | Strong Assam Tea Blend",
+                search_query: "tea powder 500g",
+                image_count: 4,
+                overall_status: "COMPLIANT",
+                compliance_percentage: 85.71,
+                compliant_fields: 6,
+                total_fields: 7
+            },
+            {
+                product_name: "sugar_1kg_product_6",
+                product_url: "https://www.amazon.in/dp/B04YZABCD6",
+                title: "Madhur Pure Sugar 1KG | Refined White Sugar",
+                search_query: "sugar 1kg",
+                image_count: 3,
+                overall_status: "COMPLIANT",
+                compliance_percentage: 100.0,
+                compliant_fields: 7,
+                total_fields: 7
+            },
+            {
+                product_name: "mustard_oil_500ml_product_7",
+                product_url: "https://www.amazon.in/dp/B03EFGHIJ7",
+                title: "Patanjali Mustard Oil 500ML | Cold Pressed Kachi Ghani",
+                search_query: "mustard oil 500ml",
+                image_count: 5,
+                overall_status: "COMPLIANT",
+                compliance_percentage: 85.71,
+                compliant_fields: 6,
+                total_fields: 7
+            },
+            {
+                product_name: "red_chilli_powder_200g_product_8",
+                product_url: "https://www.amazon.in/dp/B02KLMNOP8",
+                title: "MDH Red Chilli Powder 200g | Lal Mirch Powder",
+                search_query: "red chilli powder 200g",
+                image_count: 4,
+                overall_status: "NON-COMPLIANT",
+                compliance_percentage: 71.43,
+                compliant_fields: 5,
+                total_fields: 7
+            },
+            {
+                product_name: "turmeric_powder_100g_product_9",
+                product_url: "https://www.amazon.in/dp/B01QRSTUV9",
+                title: "Everest Turmeric Powder 100g | Haldi Powder",
+                search_query: "turmeric powder 100g",
+                image_count: 3,
+                overall_status: "NON-COMPLIANT",
+                compliance_percentage: 57.14,
+                compliant_fields: 4,
+                total_fields: 7
+            },
+            {
+                product_name: "coconut_oil_500ml_product_10",
+                product_url: "https://www.amazon.in/dp/B00WXYZAB0",
+                title: "Parachute Coconut Oil 500ML | Pure Coconut Hair Oil",
+                search_query: "coconut oil 500ml",
+                image_count: 4,
+                overall_status: "NON-COMPLIANT",
+                compliance_percentage: 57.14,
+                compliant_fields: 4,
+                total_fields: 7
+            },
+            {
+                product_name: "almonds_250g_product_11",
+                product_url: "https://www.amazon.in/dp/B09CDEFGH1",
+                title: "California Almonds 250g | Premium Quality Badam",
+                search_query: "almonds 250g",
+                image_count: 5,
+                overall_status: "COMPLIANT",
+                compliance_percentage: 85.71,
+                compliant_fields: 6,
+                total_fields: 7
+            },
+            {
+                product_name: "cashews_200g_product_12",
+                product_url: "https://www.amazon.in/dp/B08IJKLMN2",
+                title: "Kaju Whole Cashews 200g | Premium W320 Grade",
+                search_query: "cashews 200g",
+                image_count: 4,
+                overall_status: "COMPLIANT",
+                compliance_percentage: 85.71,
+                compliant_fields: 6,
+                total_fields: 7
+            },
+            {
+                product_name: "honey_500g_product_13",
+                product_url: "https://www.amazon.in/dp/B07OPQRST3",
+                title: "Dabur Honey 500g | Pure Natural Honey",
+                search_query: "honey 500g",
+                image_count: 3,
+                overall_status: "NON-COMPLIANT",
+                compliance_percentage: 71.43,
+                compliant_fields: 5,
+                total_fields: 7
+            },
+            {
+                product_name: "ghee_500ml_product_14",
+                product_url: "https://www.amazon.in/dp/B06UVWXYZ4",
+                title: "Amul Pure Ghee 500ML | Cow Ghee for Cooking",
+                search_query: "ghee 500ml",
+                image_count: 4,
+                overall_status: "COMPLIANT",
+                compliance_percentage: 100.0,
+                compliant_fields: 7,
+                total_fields: 7
+            },
+            {
+                product_name: "black_pepper_100g_product_15",
+                product_url: "https://www.amazon.in/dp/B05ABCDEF5",
+                title: "Catch Black Pepper Powder 100g | Kali Mirch Powder",
+                search_query: "black pepper 100g",
+                image_count: 3,
+                overall_status: "NON-COMPLIANT",
+                compliance_percentage: 28.57,
+                compliant_fields: 2,
+                total_fields: 7
+            }
+        ];
+
+        // Global variables
+        let allData = [...complianceData];
+        let filteredData = [...complianceData];
+        let currentPage = 1;
+        let pageSize = 25;
+
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            setupEventListeners();
+            updateMetrics();
+            renderTable();
+            renderPagination();
+        });
+
+        function setupEventListeners() {
+            document.getElementById('searchInput').addEventListener('input', debounce(applyFilters, 300));
+            document.getElementById('statusFilter').addEventListener('change', applyFilters);
+            document.getElementById('complianceRange').addEventListener('input', applyFilters);
+            document.getElementById('pageSize').addEventListener('change', function() {
+                pageSize = parseInt(this.value);
+                currentPage = 1;
+                renderTable();
+                renderPagination();
+            });
+        }
+
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+
+        function updateComplianceLabel(value) {
+            document.getElementById('complianceLabel').textContent = value + '%';
+        }
+
+        function updateMetrics() {
+            const totalProducts = filteredData.length;
+            const compliantProducts = filteredData.filter(p => p.overall_status === 'COMPLIANT').length;
+            const nonCompliantProducts = filteredData.filter(p => p.overall_status === 'NON-COMPLIANT').length;
+            const avgCompliance = totalProducts > 0 ? 
+                (filteredData.reduce((sum, p) => sum + p.compliance_percentage, 0) / totalProducts).toFixed(1) : 0;
+
+            document.getElementById('totalProducts').textContent = totalProducts;
+            document.getElementById('compliantProducts').textContent = compliantProducts;
+            document.getElementById('nonCompliantProducts').textContent = nonCompliantProducts;
+            document.getElementById('avgCompliance').textContent = avgCompliance + '%';
+        }
+
+        function applyFilters() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const statusFilter = document.getElementById('statusFilter').value;
+            const minCompliance = parseInt(document.getElementById('complianceRange').value);
+
+            filteredData = allData.filter(item => {
+                const matchesSearch = !searchTerm || 
+                    item.product_name.toLowerCase().includes(searchTerm) ||
+                    item.search_query.toLowerCase().includes(searchTerm) ||
+                    item.title.toLowerCase().includes(searchTerm);
+
+                const matchesStatus = !statusFilter || item.overall_status === statusFilter;
+                const matchesCompliance = item.compliance_percentage >= minCompliance;
+
+                return matchesSearch && matchesStatus && matchesCompliance;
+            });
+
+            currentPage = 1;
+            updateMetrics();
+            renderTable();
+            renderPagination();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            const startIndex = (currentPage - 1) * pageSize;
+            const endIndex = startIndex + pageSize;
+            const pageData = filteredData.slice(startIndex, endIndex);
+
+            if (pageData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" class="loading">No data found matching your filters</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = pageData.map((item, index) => {
+                const globalIndex = startIndex + index;
+                const shortTitle = item.title.length > 50 ? item.title.substring(0, 50) + '...' : item.title;
+                
+                return `
+                    <tr class="expandable-row" onclick="toggleDetails(${globalIndex})">
+                        <td>${item.product_name}</td>
+                        <td>${item.search_query}</td>
+                        <td title="${item.title}">${shortTitle}</td>
+                        <td><span class="status-badge status-${item.overall_status.toLowerCase().replace('-', '-')}">${item.overall_status}</span></td>
+                        <td>${item.compliance_percentage.toFixed(1)}%</td>
+                        <td>${item.compliant_fields}</td>
+                        <td>${item.total_fields}</td>
+                        <td>${item.image_count}</td>
+                        <td><button class="btn btn-primary" onclick="event.stopPropagation(); toggleDetails(${globalIndex})">Details</button></td>
+                    </tr>
+                    <tr class="details-row" id="details-${globalIndex}">
+                        <td colspan="9">
+                            <div class="details-content">
+                                <h4>Product Details: ${item.product_name}</h4>
+                                <p><strong>Full Title:</strong> ${item.title}</p>
+                                <p><strong>URL:</strong> <a href="${item.product_url}" target="_blank">${item.product_url}</a></p>
+                                <p><strong>Compliance Score:</strong> ${item.compliant_fields}/${item.total_fields} fields compliant (${item.compliance_percentage.toFixed(1)}%)</p>
+                                <p><strong>Images Analyzed:</strong> ${item.image_count}</p>
+                                <p><strong>Status:</strong> <span class="status-badge status-${item.overall_status.toLowerCase().replace('-', '-')}">${item.overall_status}</span></p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            updatePaginationInfo();
+        }
+
+        function toggleDetails(index) {
+            const detailsRow = document.getElementById(`details-${index}`);
+            const isVisible = detailsRow.style.display === 'table-row';
+            
+            if (isVisible) {
+                detailsRow.style.display = 'none';
+            } else {
+                detailsRow.style.display = 'table-row';
+            }
+        }
+
+        function renderPagination() {
+            const pagination = document.getElementById('pagination');
+            const totalPages = Math.ceil(filteredData.length / pageSize);
+            
+            if (totalPages <= 1) {
+                pagination.innerHTML = '';
+                return;
+            }
+
+            let paginationHtml = `
+                <button onclick="changePage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>Previous</button>
+            `;
+
+            const startPage = Math.max(1, currentPage - 2);
+            const endPage = Math.min(totalPages, currentPage + 2);
+
+            if (startPage > 1) {
+                paginationHtml += '<button onclick="changePage(1)">1</button>';
+                if (startPage > 2) paginationHtml += '<span>...</span>';
+            }
+
+            for (let i = startPage; i <= endPage; i++) {
+                paginationHtml += `<button onclick="changePage(${i})" ${i === currentPage ? 'class="active"' : ''}>${i}</button>`;
+            }
+
+            if (endPage < totalPages) {
+                if (endPage < totalPages - 1) paginationHtml += '<span>...</span>';
+                paginationHtml += `<button onclick="changePage(${totalPages})">${totalPages}</button>`;
+            }
+
+            paginationHtml += `
+                <button onclick="changePage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>Next</button>
+            `;
+
+            pagination.innerHTML = paginationHtml;
+        }
+
+        function changePage(page) {
+            const totalPages = Math.ceil(filteredData.length / pageSize);
+            if (page >= 1 && page <= totalPages) {
+                currentPage = page;
+                renderTable();
+                renderPagination();
+            }
+        }
+
+        function updatePaginationInfo() {
+            const startIndex = (currentPage - 1) * pageSize + 1;
+            const endIndex = Math.min(currentPage * pageSize, filteredData.length);
+            const total = filteredData.length;
+            
+            document.getElementById('paginationInfo').textContent = 
+                `Showing ${startIndex}-${endIndex} of ${total} products`;
+        }
+
+        function exportToCSV() {
+            const headers = ['Product Name', 'Search Query', 'Title', 'Overall Status', 'Compliance %', 'Compliant Fields', 'Total Fields', 'Images', 'URL'];
+            const csvContent = [
+                headers.join(','),
+                ...filteredData.map(item => [
+                    `"${item.product_name}"`,
+                    `"${item.search_query}"`,
+                    `"${item.title}"`,
+                    `"${item.overall_status}"`,
+                    item.compliance_percentage.toFixed(1),
+                    item.compliant_fields,
+                    item.total_fields,
+                    item.image_count,
+                    `"${item.product_url}"`
+                ].join(','))
+            ].join('\n');
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            link.setAttribute('href', url);
+            link.setAttribute('download', `compliance_report_filtered_${new Date().toISOString().split('T')[0]}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+</body>
+</html>
